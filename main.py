@@ -19,7 +19,7 @@ def get_resource_path(relative_path):
     """ Get absolute path to resource, works for dev and for Nix """
     # 1. For config, prompt, and outputs, check user's config directory first
     if relative_path in ["config.json", "prompt.md", "output.md", "transcription.md"]:
-        user_config_dir = os.path.expanduser("~/.config/voice-llm")
+        user_config_dir = os.path.expanduser("~/.config/stream-to-text")
         user_path = os.path.join(user_config_dir, relative_path)
         
         if os.path.exists(user_path):
@@ -151,7 +151,7 @@ class VoiceInputFrame(wx.Frame):
         print(f"Loading Whisper Model: {model_size} (device=auto)...")
         
         # Determine model download root
-        default_model_dir = os.path.expanduser("~/.cache/voice-llm/whisper_models")
+        default_model_dir = os.path.expanduser("~/.cache/stream-to-text/whisper_models")
         if not os.path.exists(default_model_dir):
             try:
                 os.makedirs(default_model_dir, exist_ok=True)

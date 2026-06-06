@@ -30,8 +30,8 @@
           pkgs.libx11
         ];
 
-        voice-llm = pkgs.stdenv.mkDerivation {
-          pname = "voice-llm";
+        stream-to-text = pkgs.stdenv.mkDerivation {
+          pname = "stream-to-text";
           version = "0.1.0";
           src = ./.;
 
@@ -39,28 +39,28 @@
           buildInputs = [ pythonEnv ];
 
           installPhase = ''
-            mkdir -p $out/bin $out/share/voice-llm
-            cp main.py $out/share/voice-llm/
-            cp config.json prompt.md *.png $out/share/voice-llm/
+            mkdir -p $out/bin $out/share/stream-to-text
+            cp main.py $out/share/stream-to-text/
+            cp config.json prompt.md *.png $out/share/stream-to-text/
             
-            makeWrapper ${pythonEnv}/bin/python $out/bin/voice-llm \
-              --add-flags "$out/share/voice-llm/main.py" \
+            makeWrapper ${pythonEnv}/bin/python $out/bin/stream-to-text \
+              --add-flags "$out/share/stream-to-text/main.py" \
               --prefix LD_LIBRARY_PATH : "${libPath}"
           '';
 
           meta = with pkgs.lib; {
             description = "A small wxPython GUI project with faster-whisper and LLM integration";
-            license = licenses.mit; # Assuming MIT, adjust if needed
+            license = licenses.mit;
             platforms = platforms.linux;
           };
         };
       in
       {
-        packages.default = voice-llm;
+        packages.default = stream-to-text;
         
         apps.default = {
           type = "app";
-          program = "${voice-llm}/bin/voice-llm";
+          program = "${stream-to-text}/bin/stream-to-text";
         };
 
         devShells.default = pkgs.mkShell {
