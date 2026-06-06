@@ -17,17 +17,46 @@ RATE = 16000
 
 def get_resource_path(relative_path):
     """ Get absolute path to resource, works for dev and for Nix """
-    # 1. Check current working directory
+    # 1. For config, prompt, and outputs, check user's config directory first
+    if relative_path in ["config.json", "prompt.md", "output.md", "transcription.md"]:
+        user_config_dir = os.path.expanduser("~/.config/voice-llm")
+        user_path = os.path.join(user_config_dir, relative_path)
+        
+        if os.path.exists(user_path):
+            return user_path
+            
+        # For outputs, we just want the path in the config dir even if it doesn't exist yet
+        if relative_path in ["output.md", "transcription.md"]:
+            os.makedirs(user_config_dir, exist_ok=True)
+            return user_path
+
+        # For config/prompt, if it doesn't exist, we might need to copy it from the bundle
+        base_path = os.path.dirname(os.path.abspath(__file__))
+        bundle_path = os.path.join(base_path, relative_path)
+        
+        if os.path.exists(bundle_path):
+            # Try to initialize user config if it's missing
+            try:
+                os.makedirs(user_config_dir, exist_ok=True)
+                import shutil
+                shutil.copy2(bundle_path, user_path)
+                print(f"Initialized user config: {user_path}")
+                return user_path
+            except Exception as e:
+                print(f"Could not initialize user config, using bundle: {e}")
+                return bundle_path
+
+    # 2. Check current working directory (for dev/local use)
     if os.path.exists(relative_path):
         return os.path.abspath(relative_path)
     
-    # 2. Check directory where the script is located
+    # 3. Check directory where the script is located (Nix store)
     base_path = os.path.dirname(os.path.abspath(__file__))
     resource_path = os.path.join(base_path, relative_path)
     if os.path.exists(resource_path):
         return resource_path
     
-    # 3. Fallback to just the path (it might not exist yet)
+    # 4. Fallback
     return relative_path
 
 class VoiceInputFrame(wx.Frame):
@@ -255,8 +284,14 @@ class VoiceInputFrame(wx.Frame):
             response = client.chat.completions.create(model=self.config["model"],
                 messages=[{"role": "system", "content": system_prompt}, {"role": "user", "content": raw_text}])
             plan = response.choices[0].message.content
-            with open("output.md", "w") as f: f.write(plan)
-            with open("transcription.md", "w") as f: f.write(raw_text)
+            
+            # Save to user config directory
+            output_path = get_resource_path("output.md")
+            transcription_path = get_resource_path("transcription.md")
+            
+            with open(output_path, "w") as f: f.write(plan)
+            with open(transcription_path, "w") as f: f.write(raw_text)
+            
             wx.CallAfter(self.status_text.SetLabel, "Plan Generated & Copied (Space to Record Again)")
             wx.CallAfter(self.display_ctrl.SetValue, plan)
             wx.CallAfter(self.button_sizer.ShowItems, True); wx.CallAfter(self.panel.Layout)
