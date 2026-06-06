@@ -15,6 +15,21 @@ FORMAT = pyaudio.paInt16
 CHANNELS = 1
 RATE = 16000
 
+def get_resource_path(relative_path):
+    """ Get absolute path to resource, works for dev and for Nix """
+    # 1. Check current working directory
+    if os.path.exists(relative_path):
+        return os.path.abspath(relative_path)
+    
+    # 2. Check directory where the script is located
+    base_path = os.path.dirname(os.path.abspath(__file__))
+    resource_path = os.path.join(base_path, relative_path)
+    if os.path.exists(resource_path):
+        return resource_path
+    
+    # 3. Fallback to just the path (it might not exist yet)
+    return relative_path
+
 class VoiceInputFrame(wx.Frame):
     def __init__(self):
         super().__init__(parent=None, id=wx.ID_ANY, title="Voice Input", 
@@ -22,7 +37,8 @@ class VoiceInputFrame(wx.Frame):
         
         # Load config first
         try:
-            with open("config.json", "r") as f:
+            config_path = get_resource_path("config.json")
+            with open(config_path, "r") as f:
                 self.config = json.load(f)
         except Exception as e:
             print(f"Error loading config: {e}")
@@ -36,8 +52,8 @@ class VoiceInputFrame(wx.Frame):
         
         # Header Row
         header_sizer = wx.BoxSizer(wx.HORIZONTAL)
-        self.icon_on = "mic_on.png"
-        self.icon_off = "mic_off.png"
+        self.icon_on = get_resource_path("mic_on.png")
+        self.icon_off = get_resource_path("mic_off.png")
         
         # Mic Icon as a clickable button
         if os.path.exists(self.icon_on):
@@ -68,8 +84,9 @@ class VoiceInputFrame(wx.Frame):
         # Buttons
         self.button_sizer = wx.BoxSizer(wx.HORIZONTAL)
         
-        if os.path.exists("delete.png"):
-            bmp_delete = wx.Bitmap("delete.png", wx.BITMAP_TYPE_PNG)
+        delete_icon = get_resource_path("delete.png")
+        if os.path.exists(delete_icon):
+            bmp_delete = wx.Bitmap(delete_icon, wx.BITMAP_TYPE_PNG)
             self.clear_btn = wx.BitmapButton(self.panel, bitmap=bmp_delete, style=wx.NO_BORDER)
             self.clear_btn.SetBackgroundColour(wx.Colour(0, 0, 0))
         else:
@@ -79,8 +96,9 @@ class VoiceInputFrame(wx.Frame):
         
         self.button_sizer.AddStretchSpacer()
         
-        if os.path.exists("copy.png"):
-            bmp_copy = wx.Bitmap("copy.png", wx.BITMAP_TYPE_PNG)
+        copy_icon = get_resource_path("copy.png")
+        if os.path.exists(copy_icon):
+            bmp_copy = wx.Bitmap(copy_icon, wx.BITMAP_TYPE_PNG)
             self.copy_btn = wx.BitmapButton(self.panel, bitmap=bmp_copy, style=wx.NO_BORDER)
             self.copy_btn.SetBackgroundColour(wx.Colour(0, 0, 0))
         else:
@@ -102,7 +120,19 @@ class VoiceInputFrame(wx.Frame):
         # Whisper Model
         model_size = self.config.get("whisper_model", "medium")
         print(f"Loading Whisper Model: {model_size} (device=auto)...")
-        self.model = WhisperModel(model_size, device="auto", compute_type="int8", download_root=".whisper_models")
+        
+        # Determine model download root
+        default_model_dir = os.path.expanduser("~/.cache/voice-llm/whisper_models")
+        if not os.path.exists(default_model_dir):
+            try:
+                os.makedirs(default_model_dir, exist_ok=True)
+                download_root = default_model_dir
+            except:
+                download_root = ".whisper_models" # fallback to CWD
+        else:
+            download_root = default_model_dir
+
+        self.model = WhisperModel(model_size, device="auto", compute_type="int8", download_root=download_root)
         
         # State
         self.is_listening = False
@@ -219,7 +249,8 @@ class VoiceInputFrame(wx.Frame):
             wx.CallAfter(self.button_sizer.ShowItems, True); wx.CallAfter(self.panel.Layout)
             return
         try:
-            with open("prompt.md", "r") as f: system_prompt = f.read()
+            prompt_path = get_resource_path("prompt.md")
+            with open(prompt_path, "r") as f: system_prompt = f.read()
             client = OpenAI(base_url=self.config["api_base"], api_key=self.config["api_key"])
             response = client.chat.completions.create(model=self.config["model"],
                 messages=[{"role": "system", "content": system_prompt}, {"role": "user", "content": raw_text}])
